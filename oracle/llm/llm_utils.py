@@ -8,8 +8,6 @@ from oracle.llm.prompts.legacy_prompts import (
     OCR_prompt, INTENTION_DETECTION_FROM_IMAGE_CAPTION,
     greeting_or_smalltalk, Synopsis, LLM_ONBOARD_PROMPT
 )
-from langchain.vectorstores import Chroma
-from langchain.embeddings import OpenAIEmbeddings
 from oracle.data.db_utils import get_previous_convo
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -231,6 +229,11 @@ def separate_name_intention(response: str):
 
 def get_top_k_context(query, k=5, rag= False):
     if rag:
+        # Optional dependency (requirements-rag.txt); imported lazily so the
+        # app runs without langchain/chromadb when RAG is off (the default).
+        from langchain_community.vectorstores import Chroma
+        from langchain_community.embeddings import OpenAIEmbeddings
+
         embedding = OpenAIEmbeddings(model="text-embedding-3-large")
         vectorstore = Chroma(
             persist_directory=CHROMA_DIR,

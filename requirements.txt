@@ -1,20 +1,16 @@
-fastapi
-uvicorn[standard]
-sqlalchemy>=1.4
-asyncpg
-python-dotenv
-httpx
-twilio
-phonenumbers
-openai
-radis
-chromadb
-langchain
-redis
-apscheduler
-celery
-elevenlabs
-gspread
-google-auth
-google-auth-oauthlib
-google-auth-httplib2
+# Runtime dependencies. Versions are the ones verified together on Python 3.11.
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34      # FastAPI form parsing (Twilio webhooks post forms)
+sqlalchemy[asyncio]==2.1.10   # [asyncio] pulls in greenlet
+asyncpg==0.32.0               # async Postgres driver for the app
+psycopg2-binary==2.9.13       # sync Postgres driver for the APScheduler job store
+python-dotenv==1.2.4
+httpx==0.29.0
+twilio==9.14.0
+phonenumbers==9.0.45
+openai==3.65.0
+redis==8.2.0
+apscheduler==3.11.3
+websocket-client==1.9.2       # voice service -> OpenAI Realtime websocket
+pyyaml==6.0.4                 # voice question / prompt YAML

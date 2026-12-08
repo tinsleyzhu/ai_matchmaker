@@ -1,0 +1,5 @@
+# Optional: only needed if get_top_k_context(..., rag=True) is turned on.
+-r requirements.txt
+langchain==0.1.20
+langchain-community==0.0.38
+chromadb
