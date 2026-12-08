@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from oracle.messaging.onboarding import get_onboarding_state, handle_new_user
 from oracle.messaging.validators import pick_prospect_from_body
 from oracle.messaging.handlers import CommandRouter
+from oracle.config import VOICE_API_BASE_URL, call_api_headers, is_valid_call_token
 
 logging.basicConfig(level=logging.INFO)
 
@@ -75,8 +76,14 @@ def list_jobs():
     ]
 
 @app.get("/test-scheduler")
-async def test_scheduler():
-    to_number = "+919476724253" #"+918133860749"  # Put your real test number
+async def test_scheduler(request: Request):
+    # Dev-only: schedules a call one minute out to TEST_CALL_NUMBER.
+    # Hidden unless that number is configured, and needs the call token.
+    to_number = os.getenv("TEST_CALL_NUMBER")
+    if not to_number:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not is_valid_call_token(request.headers.get("X-Call-Token")):
+        raise HTTPException(status_code=401, detail="Invalid or missing call token")
     run_time = datetime.now().astimezone().replace(second=0, microsecond=0) + timedelta(minutes=1)
 
     schedule_voice_call(to_number, run_time)
@@ -191,9 +198,15 @@ import httpx
 @app.post("/voice/call-user")
 async def proxy_call_user(request: Request):
     """Proxy voice call requests to the voice service"""
+    if not is_valid_call_token(request.headers.get("X-Call-Token")):
+        raise HTTPException(status_code=401, detail="Invalid or missing call token")
     to_number = request.query_params.get("to_number")
     async with httpx.AsyncClient() as client:
-        response = await client.post(f"http://localhost:8002/call-user?to_number={to_number}")
+        response = await client.post(
+            f"{VOICE_API_BASE_URL}/call-user",
+            params={"to_number": to_number},
+            headers=call_api_headers(),
+        )
         return response.json()
 
 @app.api_route("/voice/voice-greeting", methods=["GET", "POST"])

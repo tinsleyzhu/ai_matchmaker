@@ -7,6 +7,7 @@ from datetime import datetime
 import asyncio
 import httpx
 import os
+from oracle.config import call_api_headers
 from uuid import uuid4
 from dotenv import load_dotenv
 
@@ -42,7 +43,7 @@ async def trigger_twilio_voice_call(to_number: str):
     print(f"🔁 Calling Twilio: {url}")
     async with httpx.AsyncClient() as client:
         try:
-            resp = await client.post(url)
+            resp = await client.post(url, headers=call_api_headers())
             print("📞 Twilio Response:", resp.json())
         except Exception as e:
             print("❌ Call trigger failed:", str(e))

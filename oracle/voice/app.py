@@ -35,7 +35,7 @@ from oracle.data.db_utils import save_transcript
 from twilio.request_validator import RequestValidator
 from oracle.messaging.messaging import send_signal_user_answered
 from oracle.messaging.onboarding import after_transcript_saved
-from oracle.config import VOICE_PUBLIC_URL
+from oracle.config import VOICE_PUBLIC_URL, is_valid_call_token
 
 # import redis.asyncio as aioredis
 
@@ -193,6 +193,9 @@ async def call_user(request: Request):
     Initiates a voice call to the user's phone number and connects them to the voice WebSocket stream.
     `to_number` must be in E.164 format (e.g., +14155552671)
     """
+    if not is_valid_call_token(request.headers.get("X-Call-Token")):
+        raise HTTPException(status_code=401, detail="Invalid or missing call token")
+
     to_number = request.query_params.get("to_number")
     if not to_number:
         return {"status": "error", "message": "to_number query parameter is required"}

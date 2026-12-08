@@ -1,6 +1,7 @@
 """
 Configuration module - Environment-specific settings
 """
+import hmac
 import os
 from dotenv import load_dotenv
 
@@ -32,7 +33,7 @@ POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
 # Voice API settings
-VOICE_API_BASE_URL = os.getenv("VOICE_API_BASE_URL")
+VOICE_API_BASE_URL = os.getenv("VOICE_API_BASE_URL", "http://localhost:8002")
 # Public https base URL where Twilio reaches the voice service
 # (e.g. https://voice.example.com or an ngrok URL). Used for the call
 # webhook, status callback and the wss:// media stream.
@@ -48,6 +49,18 @@ ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 # Build URLs
 TWILIO_MESSAGING_URL = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json"
 DATABASE_URL = f"postgresql+asyncpg://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+
+def call_api_headers() -> dict:
+    """Headers internal callers send when asking the voice service to place a call."""
+    return {"X-Call-Token": CALL_API_TOKEN} if CALL_API_TOKEN else {}
+
+
+def is_valid_call_token(token) -> bool:
+    """Fail closed: with no CALL_API_TOKEN configured, no one may trigger calls."""
+    if not CALL_API_TOKEN or not token:
+        return False
+    return hmac.compare_digest(str(token), CALL_API_TOKEN)
+
 
 def get_required_env(key: str) -> str:
     """Get required environment variable, fail fast if missing"""

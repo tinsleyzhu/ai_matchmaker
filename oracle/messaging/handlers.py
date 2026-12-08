@@ -9,6 +9,7 @@ The CommandRouter decides which handler to call based on the user's message.
 """
 
 import os
+from oracle.config import call_api_headers
 from fastapi import BackgroundTasks, Request, Depends, HTTPException
 from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,7 +68,7 @@ class WebhookHandler:
         print(f"🔥 Calling voice service at: {VOICE_API_URL}?to_number={to_number}")
         try:
             async with HTTPXClient() as client:
-                resp = await client.post(f"{VOICE_API_URL}?to_number={to_number}")
+                resp = await client.post(f"{VOICE_API_URL}?to_number={to_number}", headers=call_api_headers())
                 result = resp.json()
                 print(f"📞 Voice call trigger response: {result}")
                 print("📞 Voice call trigger response:", result)

@@ -1,3 +1,4 @@
+from oracle.config import call_api_headers
 from fastapi.responses import PlainTextResponse
 from oracle.utils import parse_datetime_from_user_input
 from oracle.data.db_utils import upsert_user_profile
@@ -141,7 +142,7 @@ async def handle_onboarding(form_dict, session):
                 VOICE_API_URL = f"{os.getenv('VOICE_API_BASE_URL')}/call-user"
                 try:
                     async with HTTPXClient() as client:
-                        resp = await client.post(f"{VOICE_API_URL}?to_number={to_number}")
+                        resp = await client.post(f"{VOICE_API_URL}?to_number={to_number}", headers=call_api_headers())
                         result = resp.json()
                         print("VOICE CALL RESPONSE >>>", result)
                         if result.get("status") != "initiated":

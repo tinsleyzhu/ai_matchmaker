@@ -1,6 +1,7 @@
 # services.py - Business logic services
 
 import os
+from oracle.config import call_api_headers
 from typing import List, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -161,7 +162,7 @@ class VoiceService:
         
         try:
             async with AsyncClient() as client:
-                resp = await client.post(f"{self.voice_api_url}?to_number={clean_number}")
+                resp = await client.post(f"{self.voice_api_url}?to_number={clean_number}", headers=call_api_headers())
                 result = resp.json()
                 
                 if result.get("status") == "initiated":
