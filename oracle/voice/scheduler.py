@@ -21,10 +21,12 @@ POSTGRES_DB = os.getenv("POSTGRES_DB")
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
 
-DATABASE_URL = f"postgresql+asyncpg://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+# APScheduler's job store is synchronous, so it needs a sync driver (psycopg2),
+# not the asyncpg driver the app uses.
+JOBSTORE_URL = f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
 
 jobstores = {
-    "default": SQLAlchemyJobStore(url=DATABASE_URL)
+    "default": SQLAlchemyJobStore(url=JOBSTORE_URL)
 }
 
 scheduler = AsyncIOScheduler(jobstores=jobstores, timezone=US_EASTERN)

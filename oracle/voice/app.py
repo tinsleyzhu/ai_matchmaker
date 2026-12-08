@@ -35,6 +35,7 @@ from oracle.data.db_utils import save_transcript
 from twilio.request_validator import RequestValidator
 from oracle.messaging.messaging import send_signal_user_answered
 from oracle.messaging.onboarding import after_transcript_saved
+from oracle.config import VOICE_PUBLIC_URL
 
 # import redis.asyncio as aioredis
 
@@ -205,12 +206,12 @@ async def call_user(request: Request):
     print(f"🌐 Request host: {host}")
     print(f"📞 Calling number: {to_number}")
     
-    # TODO: Fix environment variable passing to subprocess - HARDCODED FOR NOW
-    ngrok_base = 'https://voice-staging.ngrok.pro'  # BAD PRACTICE - HARDCODED
-    print(f"🎙️ Using ngrok_base: {ngrok_base}")
-    
-    stream_url = f"{ngrok_base}/voice-greeting"
-    status_callback_url = f"{ngrok_base}/call-status"
+    public_base = VOICE_PUBLIC_URL
+    if not public_base:
+        return {"status": "error", "message": "VOICE_PUBLIC_URL is not configured"}
+
+    stream_url = f"{public_base}/voice-greeting"
+    status_callback_url = f"{public_base}/call-status"
     print(f"🎙️ Using stream_url: {stream_url}")
     print(f"📞 Using status_callback_url: {status_callback_url}")
     
@@ -259,8 +260,8 @@ async def incoming_call(request: Request):
     call_sid = form.get("CallSid")
     print(f"📞 Voice greeting requested for number: {to_number}")
 
-    # TODO: Fix environment variable passing to subprocess - HARDCODED FOR NOW  
-    ws_host = 'voice-staging.ngrok.pro'  # BAD PRACTICE - HARDCODED
+    # Twilio opens the media stream against the same public host it called.
+    ws_host = VOICE_PUBLIC_URL.split("://", 1)[-1] if VOICE_PUBLIC_URL else host
     
     twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
     <Response>

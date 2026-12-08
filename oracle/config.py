@@ -28,8 +28,18 @@ POSTGRES_DB = os.getenv("POSTGRES_DB")
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
 
+# Redis (onboarding state, media batching)
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
 # Voice API settings
 VOICE_API_BASE_URL = os.getenv("VOICE_API_BASE_URL")
+# Public https base URL where Twilio reaches the voice service
+# (e.g. https://voice.example.com or an ngrok URL). Used for the call
+# webhook, status callback and the wss:// media stream.
+VOICE_PUBLIC_URL = (os.getenv("VOICE_PUBLIC_URL") or "").rstrip("/")
+# Shared secret required to trigger outbound calls (/call-user and the
+# /voice/call-user proxy). Callers send it as the X-Call-Token header.
+CALL_API_TOKEN = os.getenv("CALL_API_TOKEN")
 
 # Voice services
 DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")

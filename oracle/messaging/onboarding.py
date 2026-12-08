@@ -29,7 +29,9 @@ import redis.asyncio as redis
 
 
 
-redis_client = redis.Redis.from_url("redis://localhost:6379", decode_responses=True)
+from oracle.config import REDIS_URL
+
+redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
 
 
