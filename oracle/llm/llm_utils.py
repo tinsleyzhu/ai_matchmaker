@@ -1,3 +1,4 @@
+import asyncio
 import openai
 import re
 import json
@@ -297,14 +298,25 @@ async def evaluate_onboarding_llm(bot_question: str, user_reply: str) -> dict:
         "response_message": "..."
         }}
         """
-    chat_response = openai.chat.completions.create(
-        model="gpt-4o",
-        temperature=0.3,
-        messages=[
-            {"role": "system", "content": LLM_ONBOARD_PROMPT},
-            {"role": "user", "content": prompt}
-        ]
-    )
+    try:
+        # The module-level openai client is synchronous; run it in a worker
+        # thread so a slow API call doesn't block the event loop.
+        chat_response = await asyncio.to_thread(
+            openai.chat.completions.create,
+            model="gpt-4o",
+            temperature=0.3,
+            messages=[
+                {"role": "system", "content": LLM_ONBOARD_PROMPT},
+                {"role": "user", "content": prompt}
+            ]
+        )
+    except Exception as e:
+        print("❌ Onboarding LLM call failed:", e)
+        return {
+            "get_necessary_ans": False,
+            "parsed_answer": None,
+            "response_message": "Sorry, I'm having trouble right now. Please try again in a moment."
+        }
 
     try:
         content = chat_response.choices[0].message.content
