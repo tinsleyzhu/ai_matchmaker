@@ -56,17 +56,30 @@ Configuration names read by the inspected code:
 | Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `WHATSAPP_NUMBER`, `TWILIO_CALLER_NUMBER` |
 | Database | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`; `oracle/messaging/app.py` also reads `DATABASE_URL` |
 | Model/voice | `OPENAI_API_KEY`, `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY` |
-| Routing | `VOICE_API_BASE_URL` |
+| Redis | `REDIS_URL` (default `redis://localhost:6379/0`) |
+| Routing | `VOICE_API_BASE_URL` (internal, default `http://localhost:8002`), `VOICE_PUBLIC_URL` (public https URL Twilio uses for the voice service) |
+| Call trigger | `CALL_API_TOKEN` (required `X-Call-Token` header for `/call-user` and `/voice/call-user`; calls are refused while unset), `TEST_CALL_NUMBER` (optional, enables `/test-scheduler`) |
 | Validation | `SKIP_TWILIO_VALIDATION`; keep validation enabled on externally accessible endpoints |
 
-Supply credentials privately. Onboarding currently points Redis at `redis://localhost:6379`; reconcile that fixed local dependency and any additional provider settings before running it.
+Supply credentials privately; `.env.example` lists every setting.
+
+Local run (verified on Python 3.11 with Postgres 16 and Redis 8):
+
+```bash
+docker compose up -d            # or run Postgres and Redis yourself
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # fill in keys
+.venv/bin/uvicorn main:app --port 8050
+.venv/bin/uvicorn voice:app --port 8002
+```
+
+`requirements-rag.txt` adds langchain/chromadb, needed only if RAG (`get_top_k_context(..., rag=True)`) is turned on.
 
 Known setup gaps:
 
-- `requirements.txt` is mostly unpinned and includes an unexplained `radis` entry. The code directly imports `websocket` (`websocket-client`) and `yaml` (`PyYAML`), neither explicitly declared there. A clean installation and dependency resolution have not been verified.
 - `oracle/config.py` defaults to `production`, while the staging launcher defaults its displayed environment to `staging`; set the actual environment explicitly.
 - The launcher tells you to tunnel port 8000 and use `/voice-greeting`, but the main app exposes `/voice/voice-greeting`. `/voice-greeting` exists on the separate voice service on port 8002. Reconcile public routing, signature forwarding and WebSocket routing before testing calls; neither configuration is verified here.
-- `pytest.ini` has a nonstandard `[tool:pytest]` section and coverage options needing review. Test files do not establish a passing suite.
+- `pytest.ini` has a nonstandard `[tool:pytest]` section and coverage options needing review. Of the automated tests, 42 pass and 29 fail or error, mostly stale mocks that target functions moved in the package restructure.
 - Review hardcoded endpoints, test recipients and credential-handling files before publishing or running this inherited prototype. The repository is not certified for unchanged redistribution.
 
 ## Lessons and status
