@@ -43,7 +43,8 @@ def parse_datetime_from_user_input(text: str) -> Optional[datetime]:
                 minute = int(match.group(3)) if match.group(3) else 0
                 if "pm" in text and hour < 12:
                     hour += 12
-                return datetime(now.year, now.month, now.day + 1, hour, minute, tzinfo=US_EASTERN) 
+                tomorrow = now.date() + timedelta(days=1)  # handles month/year rollover
+                return datetime(tomorrow.year, tomorrow.month, tomorrow.day, hour, minute, tzinfo=US_EASTERN)
 
         elif "today" in text:
             match = re.search(r"(\d{1,2})(:(\d{2}))?\s*(am|pm)", text)

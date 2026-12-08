@@ -68,7 +68,7 @@ class YAMLVoiceBuilder:
         """Get welcome message"""
         if self.data and 'opening' in self.data:
             opening_lines = self.data['opening']
-            return "\\n".join(opening_lines).format(user_name=user_name)
+            return "\n".join(opening_lines).format(user_name=user_name)
         else:
             return f"Hey {user_name}! I'm Oracle, your AI dating coach. Ready to find love? 💕"
     

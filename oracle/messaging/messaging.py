@@ -27,6 +27,17 @@ WHATSAPP_NUMBER = os.getenv("WHATSAPP_NUMBER")
 TWILIO_MESSAGING_URL = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json"
 
 
+async def _send_part(client, auth, to_number, from_number, body, sms_message_sid, db):
+    """Send one WhatsApp message part; record it only if Twilio accepted it."""
+    response = await client.post(
+        TWILIO_MESSAGING_URL,
+        data={"To": to_number, "From": from_number, "Body": body},
+        auth=auth,
+    )
+    response.raise_for_status()
+    await save_message_to_db(response.json(), sms_message_sid, db)
+
+
 async def send_whatsapp_message(to_number: str, message: str, intention: str, sms_message_sid: str, db: AsyncSession):
     MAX_TWILIO_LENGTH = 1550  # WhatsApp message length limit
     sms_message_sid= sms_message_sid
@@ -50,16 +61,7 @@ async def send_whatsapp_message(to_number: str, message: str, intention: str, sm
             all_messages = [intro] + replies
             for chunk in all_messages:
                 for part in chunk_by_word_boundary(chunk, MAX_TWILIO_LENGTH):
-                    data = {
-                        "To": to_number,
-                        "From": from_number,
-                        "Body": part,
-                    }
-                    response = await client.post(TWILIO_MESSAGING_URL, data=data, auth=auth)
-                    message_data = response.json()
-                    # print(message_data)
-                    await save_message_to_db(message_data, sms_message_sid, db)
-                    response.raise_for_status()
+                    await _send_part(client, auth, to_number, from_number, part, sms_message_sid, db)
                     await asyncio.sleep(0.5)
 
         elif intention == "situation_analysis":
@@ -68,17 +70,7 @@ async def send_whatsapp_message(to_number: str, message: str, intention: str, sm
 
             cleaned_chunks = chunk_by_word_boundary(cleaned_message, MAX_TWILIO_LENGTH)
             for idx, chunk in enumerate(cleaned_chunks):
-                data = {
-                    "To": to_number,
-                    "From": from_number,
-                    "Body": chunk,
-                }
-                print(f"Sending cleaned message chunk {idx + 1}/{len(cleaned_chunks)}")
-                response = await client.post(TWILIO_MESSAGING_URL, data=data, auth=auth)
-                message_data = response.json()
-                # print(message_data)
-                await save_message_to_db(message_data, sms_message_sid, db)
-                response.raise_for_status()
+                await _send_part(client, auth, to_number, from_number, chunk, sms_message_sid, db)
                 await asyncio.sleep(0.5)
 
             if suggested_replies:
@@ -86,31 +78,12 @@ async def send_whatsapp_message(to_number: str, message: str, intention: str, sm
                 reply_chunks = [intro] + suggested_replies
                 for idx, chunk in enumerate(reply_chunks):
                     for part in chunk_by_word_boundary(chunk, MAX_TWILIO_LENGTH):
-                        data = {
-                            "To": to_number,
-                            "From": from_number,
-                            "Body": part,
-                        }
-                        print(f"Sending suggested reply part {idx + 1}")
-                        response = await client.post(TWILIO_MESSAGING_URL, data=data, auth=auth)
-                        message_data = response.json()
-                        # print(message_data)
-                        await save_message_to_db(message_data, sms_message_sid, db)
-                        response.raise_for_status()
+                        await _send_part(client, auth, to_number, from_number, part, sms_message_sid, db)
                         await asyncio.sleep(0.5)
 
         else:
             for part in chunk_by_word_boundary(message, MAX_TWILIO_LENGTH):
-                data = {
-                    "To": to_number,
-                    "From": from_number,
-                    "Body": part,
-                }
-                response = await client.post(TWILIO_MESSAGING_URL, data=data, auth=auth)
-                message_data = response.json()
-                # print(message_data)
-                await save_message_to_db(message_data, sms_message_sid, db)
-                response.raise_for_status()
+                await _send_part(client, auth, to_number, from_number, part, sms_message_sid, db)
 
 
 
@@ -126,7 +99,30 @@ async def process_and_send_reply(
     sms_message_sid=None,
     original_replied_message_sender=None,
     prev_context_id=None,
-    session: AsyncSession = None      # ← ADD this
+    session: AsyncSession = None,  # ignored: the request's session is closed by the time this runs
+):
+    # Runs as a FastAPI background task, after the request (and its DB
+    # session) has finished, so it opens a session of its own.
+    async with async_session() as own_session:
+        await _process_and_send_reply(
+            from_number, body, num_media, media_urls, ProfileName, form_dict,
+            prospect_name, sms_message_sid, original_replied_message_sender,
+            prev_context_id, own_session,
+        )
+
+
+async def _process_and_send_reply(
+    from_number,
+    body,
+    num_media,
+    media_urls,
+    ProfileName,
+    form_dict,
+    prospect_name,
+    sms_message_sid,
+    original_replied_message_sender,
+    prev_context_id,
+    session: AsyncSession,
 ):
     ai_response = "I can only reply to text/images 🙄, And please—wait for my first response before asking a new question 💆‍♀️."
     MAX_TWILIO_LENGTH = 4096
@@ -207,29 +203,32 @@ async def process_and_send_reply(
 
     fallback_name = f"Oracle_{ProfileName}_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
     normalized_prospect_name = normalize_prospect_name(prospect_name, fallback_name)
-    # After you have all the info you want to store:
-    async with async_session() as session:
+    # Save the conversation first so a failed send doesn't lose it.
+    msg = Message(
+        username=ProfileName,  # Set this if you have the WhatsApp profile username
+        prospect_name=normalized_prospect_name, 
+        whatsapp_number=from_number,
+        country_code=extract_country_code(from_number),
+        input_query=body,
+        image_uri=media_urls[0] if media_urls else None,
+        ocr_text=full_ocr_text if num_media > 0 else None,
+        ocr_name=ocr_name if num_media > 0 else None, 
+        query_name=name ,
+        follow_up="false",
+        about_me=None,
+        intention=intention,
+        ai_response=ai_response,
+        raw_message=str(form_dict),  # Or the full Twilio payload if you want
+        sms_message_sid=sms_message_sid,  
+        original_replied_message_sender=original_replied_message_sender  # ✅ NEW
+    )
+    session.add(msg)
+    await session.commit()
+
+    try:
         await send_whatsapp_message(from_number, ai_response, intention, sms_message_sid, session)
-        msg = Message(
-            username=ProfileName,  # Set this if you have the WhatsApp profile username
-            prospect_name=normalized_prospect_name, 
-            whatsapp_number=from_number,
-            country_code=extract_country_code(from_number),
-            input_query=body,
-            image_uri=media_urls[0] if media_urls else None,
-            ocr_text=full_ocr_text if num_media > 0 else None,
-            ocr_name=ocr_name if num_media > 0 else None, 
-            query_name=name ,
-            follow_up="false",
-            about_me=None,
-            intention=intention,
-            ai_response=ai_response,
-            raw_message=str(form_dict),  # Or the full Twilio payload if you want
-            sms_message_sid=sms_message_sid,  
-            original_replied_message_sender=original_replied_message_sender  # ✅ NEW
-        )
-        session.add(msg)
-        await session.commit()
+    except Exception as e:
+        print(f"❌ Failed to send WhatsApp reply to {from_number}: {e}")
 
 
 async def process_media_after_delay(
